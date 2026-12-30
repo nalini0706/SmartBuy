@@ -4,7 +4,10 @@ Flow: User -> Search Product -> Collect Prices -> Compare -> Analyze Deals -> Re
 """
 from functools import wraps
 import json
+import math
 import os
+import secrets
+from urllib.parse import urlsplit
 
 from flask import Flask, render_template, request, jsonify, redirect, url_for, session, flash
 from database import get_connection
@@ -13,7 +16,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import datetime
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "smartbuy-development-key-change-me")
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
 
 def login_required(view):
@@ -24,6 +27,29 @@ def login_required(view):
         return view(*args, **kwargs)
 
     return wrapped_view
+
+
+def is_safe_next(target):
+    """Allow only paths on this site, e.g. /product/3."""
+    if not target or not target.startswith("/") or "\\" in target or not target.isprintable():
+        return False
+    parts = urlsplit(target)
+    return not parts.scheme and not parts.netloc and not target.startswith("//")
+
+
+def mark_triggered_alerts(conn, user_id):
+    """Flag alerts whose target price is met by an in-stock offer."""
+    conn.execute(
+        """UPDATE price_alerts SET triggered = 1
+           WHERE user_id = ? AND triggered = 0
+             AND typeof(target_price) IN ('integer', 'real')
+             AND EXISTS (SELECT 1 FROM prices pr
+                         WHERE pr.product_id = price_alerts.product_id
+                           AND pr.in_stock = 1
+                           AND pr.current_price <= price_alerts.target_price)""",
+        (user_id,),
+    )
+    conn.commit()
 
 
 # ---------- Data access helpers ----------
@@ -308,8 +334,8 @@ def login():
             session.clear()
             session["user_id"] = user["user_id"]
             session["user_name"] = user["name"]
-            next_page = request.args.get("next") or url_for("index")
-            return redirect(next_page if next_page.startswith("/") else url_for("index"))
+            next_page = request.args.get("next")
+            return redirect(next_page if is_safe_next(next_page) else url_for("index"))
 
         flash("That email or password is incorrect.", "error")
 
@@ -369,6 +395,9 @@ def api_search():
     query = request.args.get("q", "").strip()
     category = request.args.get("category", "").strip()
     results = search_products(query, category) if query or category else get_all_products()
+    wishlist_ids = get_wishlist_ids(session["user_id"])
+    for product in results:
+        product["is_wishlisted"] = product["product_id"] in wishlist_ids
     return jsonify(results)
 
 
@@ -425,11 +454,13 @@ def toggle_wishlist():
 def dashboard():
     wishlist = get_products_by_ids(list(get_wishlist_ids(session["user_id"])))
     conn = get_connection()
+    mark_triggered_alerts(conn, session["user_id"])
     alerts = conn.execute(
         """SELECT a.alert_id, a.target_price, a.email, a.created_on, a.triggered,
                   p.name, p.product_id
            FROM price_alerts a JOIN products p ON p.product_id = a.product_id
-           WHERE a.user_id = ? ORDER BY a.created_on DESC""",
+           WHERE a.user_id = ? AND typeof(a.target_price) IN ('integer', 'real')
+           ORDER BY a.created_on DESC""",
         (session["user_id"],),
     ).fetchall()
     conn.close()
@@ -461,13 +492,18 @@ def compare():
 @app.route("/api/alert", methods=["POST"])
 @login_required
 def create_alert():
-    data = request.get_json(force=True)
-    product_id = data.get("product_id")
-    target_price = data.get("target_price")
-    email = data.get("email", "")
+    data = request.get_json(force=True, silent=True)
+    try:
+        product_id = int(data.get("product_id"))
+        target_price = float(data.get("target_price"))
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return jsonify({"error": "Enter a valid target price"}), 400
+    if not math.isfinite(target_price) or target_price <= 0:
+        return jsonify({"error": "Target price must be more than 0"}), 400
+    email = str(data.get("email") or "").strip()
 
-    if not product_id or not target_price:
-        return jsonify({"error": "product_id and target_price are required"}), 400
+    if not get_product(product_id):
+        return jsonify({"error": "Product not found"}), 404
 
     conn = get_connection()
     conn.execute(
@@ -475,12 +511,13 @@ def create_alert():
         (session["user_id"], product_id, target_price, email),
     )
     conn.commit()
+    mark_triggered_alerts(conn, session["user_id"])
+    conn.close()
 
     # Check immediately whether any current offer already qualifies
-    offers = get_offers_for_product(product_id)
-    best_price = min(o["current_price"] for o in offers) if offers else None
-    already_triggered = best_price is not None and best_price <= float(target_price)
-    conn.close()
+    in_stock_prices = [o["current_price"] for o in get_offers_for_product(product_id) if o["in_stock"]]
+    best_price = min(in_stock_prices, default=None)
+    already_triggered = best_price is not None and best_price <= target_price
 
     return jsonify({
         "status": "created",
@@ -513,4 +550,4 @@ def discount_calc():
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1", host="127.0.0.1", port=5000)

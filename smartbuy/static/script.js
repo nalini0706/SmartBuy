@@ -52,7 +52,7 @@ async function runSearch() {
     const badge = p.discount_pct >= 10 ? `<span class="deal-badge">-${p.discount_pct}%</span>` : "";
     a.innerHTML = `
       ${badge}
-      <button class="wishlist-toggle" data-product-id="${p.product_id}" aria-label="Add to wishlist">♡</button>
+      <button class="wishlist-toggle ${p.is_wishlisted ? "saved" : ""}" data-product-id="${p.product_id}" aria-label="${p.is_wishlisted ? "Remove from wishlist" : "Add to wishlist"}">${p.is_wishlisted ? "♥" : "♡"}</button>
       <div class="product-image"><img src="${p.image_url}" data-fallback="${p.image_fallback}" data-final-fallback="/static/product-placeholder.svg" onerror="if(this.dataset.fallback!==this.dataset.finalFallback){this.src=this.dataset.fallback;this.dataset.fallback=this.dataset.finalFallback}else{this.onerror=null;this.src=this.dataset.finalFallback}" alt="${p.name}" loading="lazy"><span class="image-category">${p.category}</span></div>
       <div class="product-card-body">
         <div class="name">${p.name}</div>
@@ -64,6 +64,7 @@ async function runSearch() {
     `;
     productGrid.appendChild(a);
   });
+  updateCompareTray();
 }
 
 if (productGrid) {
@@ -180,7 +181,7 @@ if (alertForm) {
         resultBox.textContent = `Good news - a store already has this at ₹${data.best_current_price.toLocaleString("en-IN")}, at or below your target!`;
       } else {
         resultBox.className = "alert-result show result-info";
-        resultBox.textContent = `Alert set for ₹${Number(targetPrice).toLocaleString("en-IN")}. Current best price is ₹${data.best_current_price?.toLocaleString("en-IN") ?? "N/A"}. We'll notify you when it drops.`;
+        resultBox.textContent = `Alert set for ₹${Number(targetPrice).toLocaleString("en-IN")}. Current best price is ₹${data.best_current_price?.toLocaleString("en-IN") ?? "N/A"}. Check My space to see if it has triggered.`;
       }
     } catch (error) {
       resultBox.className = "alert-result show result-error";
