@@ -591,6 +591,27 @@ def dashboard():
     return render_template("dashboard.html", wishlist=wishlist, alerts=[dict(alert) for alert in alerts], questions=SECURITY_QUESTIONS)
 
 
+@app.route("/wishlist/<int:product_id>/remove", methods=["POST"])
+@login_required
+def remove_wishlist_item(product_id):
+    conn = get_connection()
+    conn.execute("DELETE FROM wishlist WHERE user_id = ? AND product_id = ?", (session["user_id"], product_id))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/alerts/<int:alert_id>/delete", methods=["POST"])
+@login_required
+def delete_alert(alert_id):
+    conn = get_connection()
+    # user_id is checked so that nobody can delete another person's alert
+    conn.execute("DELETE FROM price_alerts WHERE alert_id = ? AND user_id = ?", (alert_id, session["user_id"]))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("dashboard"))
+
+
 @app.route("/compare")
 @login_required
 def compare():

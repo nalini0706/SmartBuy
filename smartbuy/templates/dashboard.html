@@ -25,10 +25,16 @@
       {% if wishlist %}
       <div class="product-grid dashboard-grid">
         {% for p in wishlist %}
+        <div class="saved-item">
         <a class="product-card" href="{{ url_for('product_detail', product_id=p.product_id) }}">
           <div class="product-image"><img src="{{ p.image_url }}" data-fallback="{{ p.image_fallback }}" data-final-fallback="{{ url_for('static', filename='product-placeholder.svg') }}" onerror="if(this.dataset.fallback!==this.dataset.finalFallback){this.src=this.dataset.fallback;this.dataset.fallback=this.dataset.finalFallback}else{this.onerror=null;this.src=this.dataset.finalFallback}" alt="{{ p.name }}" loading="lazy"><span class="image-category">{{ p.category }}</span></div>
           <div class="product-card-body"><div class="name">{{ p.name }}</div><div class="card-rating">★ {{ p.rating }}</div><div class="card-price">₹{{ "{:,.0f}".format(p.best_price) }}</div></div>
         </a>
+        <form method="post" action="{{ url_for('remove_wishlist_item', product_id=p.product_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="remove-button">Remove</button>
+        </form>
+        </div>
         {% endfor %}
       </div>
       {% else %}
@@ -41,7 +47,7 @@
       {% if alerts %}
       <div class="alert-list">
         {% for alert in alerts %}
-        <div class="alert-item"><div><strong>{{ alert.name }}</strong><span>Target price ₹{{ "{:,.0f}".format(alert.target_price) }}</span></div><span class="alert-status {{ 'triggered' if alert.triggered else '' }}">{{ 'Triggered' if alert.triggered else 'Watching' }}</span></div>
+        <div class="alert-item"><div><strong>{{ alert.name }}</strong><span>Target price ₹{{ "{:,.0f}".format(alert.target_price) }}</span></div><span class="alert-status {{ 'triggered' if alert.triggered else '' }}">{{ 'Triggered' if alert.triggered else 'Watching' }}</span><form method="post" action="{{ url_for('delete_alert', alert_id=alert.alert_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="remove-button">Delete</button></form></div>
         {% endfor %}
       </div>
       {% else %}

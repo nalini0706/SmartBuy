@@ -366,6 +366,10 @@ footer {
 .section-heading-row { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .section-heading-row .eyebrow { margin-bottom: 5px; }
 .dashboard-grid { margin-bottom: 0; }
+.saved-item { display: flex; flex-direction: column; gap: 8px; }
+.saved-item .product-card { flex: 1; }
+.remove-button { width: 100%; padding: 8px 14px; border: 1px solid #fecaca; border-radius: 8px; background: #fef2f2; color: #b91c1c; font: inherit; font-weight: 700; cursor: pointer; }
+.alert-item .remove-button { width: auto; }
 .empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 34px; border: 1px dashed #cbd5e1; border-radius: 14px; background: white; color: var(--muted); }
 .empty-state strong { color: var(--text); font-family: "Space Grotesk", sans-serif; font-size: 1.1rem; }
 .empty-state a { margin-top: 8px; color: var(--primary-dark); font-weight: 800; text-decoration: none; }
