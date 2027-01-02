@@ -64,6 +64,76 @@ PRODUCTS = [
 ]
 
 
+# Extra catalog. Prices are approximate sample values in rupees.
+# To add a product, copy a line and change the name, price and brand.
+EXTRA_SPECS = {}
+
+for category, emoji, label, value, items in [
+    ("Smartphones", "📱", "Type", "5G smartphone", [
+        ("Samsung Galaxy S24 Ultra", 129999, "Samsung"),
+        ("Samsung Galaxy A55 5G", 39999, "Samsung"),
+        ("OnePlus Nord 4", 29999, "OnePlus"),
+        ("Google Pixel 8a", 52999, "Google"),
+        ("iPhone 15", 59900, "Apple"),
+        ("Motorola Edge 50 Pro", 31999, "Motorola"),
+        ("Vivo V30", 33999, "Vivo"),
+        ("Realme 12 Pro+ 5G", 29999, "Realme"),
+        ("POCO X6 Pro", 26999, "POCO"),
+    ]),
+    ("Laptops", "💻", "Type", "Laptop", [
+        ("MacBook Air M2", 99900, "Apple"),
+        ("HP Pavilion 15", 62990, "HP"),
+        ("Dell Inspiron 15", 52990, "Dell"),
+        ("Lenovo IdeaPad Slim 3", 42990, "Lenovo"),
+        ("ASUS Vivobook 15", 45990, "ASUS"),
+        ("Acer Aspire 5", 48990, "Acer"),
+    ]),
+    ("Audio", "🎧", "Connectivity", "Bluetooth", [
+        ("Sony WH-CH520", 4490, "Sony"),
+        ("OnePlus Buds 3", 5499, "OnePlus"),
+        ("Samsung Galaxy Buds FE", 6999, "Samsung"),
+        ("JBL Flip 6", 9999, "JBL"),
+        ("boAt Stone 352", 1799, "boAt"),
+    ]),
+    ("TVs", "📺", "Resolution", "4K Ultra HD", [
+        ("Samsung 43-inch Crystal 4K TV", 32990, "Samsung"),
+        ("LG 55-inch C3 OLED TV", 129990, "LG"),
+        ("Xiaomi 43-inch X Series 4K TV", 26999, "Xiaomi"),
+    ]),
+    ("Cameras", "📷", "Type", "Mirrorless camera", [
+        ("Canon EOS R10", 80990, "Canon"),
+        ("Nikon Z50", 72990, "Nikon"),
+        ("Sony ZV-E10", 61990, "Sony"),
+    ]),
+    ("Gaming", "🎮", "Type", "Gaming device", [
+        ("PlayStation DualSense Controller", 5990, "Sony"),
+        ("Xbox Series S", 36990, "Microsoft"),
+        ("Logitech G502 HERO Mouse", 3995, "Logitech"),
+    ]),
+    ("Tablets & E-readers", "📱", "Type", "Tablet", [
+        ("iPad 10th Generation", 34900, "Apple"),
+        ("Samsung Galaxy Tab S9 FE", 36999, "Samsung"),
+        ("Lenovo Tab M11", 17999, "Lenovo"),
+    ]),
+    ("Wearables", "⌚", "Type", "Smartwatch", [
+        ("Apple Watch SE", 24900, "Apple"),
+        ("OnePlus Watch 2", 24999, "OnePlus"),
+        ("Amazfit Active", 12999, "Amazfit"),
+    ]),
+    ("Home", "🏠", "Type", "Home appliance", [
+        ("LG 7 kg Front Load Washing Machine", 32990, "LG"),
+        ("Samsung 253 L Double Door Refrigerator", 26990, "Samsung"),
+        ("Daikin 1.5 Ton Inverter Split AC", 44990, "Daikin"),
+        ("IFB 25 L Convection Microwave", 13990, "IFB"),
+        ("Kent Grand Plus Water Purifier", 17999, "Kent"),
+        ("Prestige Iris 750 W Mixer Grinder", 3499, "Prestige"),
+    ]),
+]:
+    for name, price, brand in items:
+        PRODUCTS.append((name, category, emoji, price))
+        EXTRA_SPECS[name] = {"Brand": brand, label: value, "Warranty": "As per manufacturer"}
+
+
 def _price_variation(base_price, store_index):
     """Deterministic-ish but varied pricing per store around the base price."""
     random.seed(hash((base_price, store_index)) % (2**32))
@@ -73,6 +143,9 @@ def _price_variation(base_price, store_index):
 
 
 def _specifications(name, category):
+    if name in EXTRA_SPECS:
+        return json.dumps({**EXTRA_SPECS[name], "Model": name})
+
     templates = {
         "Smartphones": {"Display": "6.1-inch OLED", "Storage": "128 GB", "Battery": "All-day battery", "Warranty": "1 year"},
         "Laptops": {"Display": "15.6-inch display", "Memory": "16 GB RAM", "Storage": "512 GB SSD", "Warranty": "1 year"},
