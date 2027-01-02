@@ -48,6 +48,24 @@
       <div class="empty-state compact"><strong>No price alerts yet</strong><span>Open a product and set a target price to start watching.</span></div>
       {% endif %}
     </section>
+    <section class="dashboard-section">
+      <h2 class="section-title">Password recovery</h2>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+      {% endwith %}
+      <form method="post" action="{{ url_for('set_security_question') }}" class="auth-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="security_question">Security question</label>
+        <select id="security_question" name="security_question" required>
+          {% for q in questions %}<option>{{ q }}</option>{% endfor %}
+        </select>
+        <label for="security_answer">Your answer</label>
+        <input id="security_answer" name="security_answer" type="text" autocomplete="off" minlength="2" required>
+        <label for="password">Current password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="submit">Save security question</button>
+      </form>
+    </section>
   </main>
 </body>
 </html>

@@ -27,12 +27,19 @@
         {% endfor %}
       {% endwith %}
       <form method="post" class="auth-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label for="name">Your name</label>
         <input id="name" name="name" type="text" autocomplete="name" placeholder="Alex Johnson" required>
         <label for="email">Email address</label>
         <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
         <label for="password">Password</label>
         <input id="password" name="password" type="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required>
+        <label for="security_question">Security question</label>
+        <select id="security_question" name="security_question" required>
+          {% for q in questions %}<option>{{ q }}</option>{% endfor %}
+        </select>
+        <label for="security_answer">Your answer</label>
+        <input id="security_answer" name="security_answer" type="text" autocomplete="off" minlength="2" required>
         <button type="submit">Create account <span aria-hidden="true">→</span></button>
       </form>
       <p class="auth-switch">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>

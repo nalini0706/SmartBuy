@@ -27,12 +27,14 @@
         {% endfor %}
       {% endwith %}
       <form method="post" class="auth-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label for="email">Email address</label>
         <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
         <label for="password">Password</label>
         <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
         <button type="submit">Sign in <span aria-hidden="true">→</span></button>
       </form>
+      <p class="auth-switch"><a href="{{ url_for('forgot_password') }}">Forgot password?</a></p>
       <p class="auth-switch">New to SmartBuy? <a href="{{ url_for('signup') }}">Create an account</a></p>
     </section>
   </main>

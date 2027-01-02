@@ -427,6 +427,8 @@ footer {
 .auth-form label { margin-top: 10px; color: #475569; font-size: 0.82rem; font-weight: 600; }
 .auth-form input { width: 100%; padding: 13px 14px; border: 1px solid #cbd5e1; border-radius: 10px; color: var(--text); font: inherit; outline: none; background: #fbfcff; transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease; }
 .auth-form input:focus { background: white; }
+.auth-form select { width: 100%; padding: 13px 14px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; background: #fbfcff; }
+.flash.success { background: #f0fdf4; color: #15803d; }
 .auth-form button { margin-top: 20px; padding: 13px 16px; border: 1px solid var(--primary); border-radius: 10px; background: linear-gradient(135deg, var(--primary), #2876f4); color: white; font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 8px 18px rgba(21, 94, 239, 0.22); transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease; }
 .auth-form button:hover { filter: brightness(0.96); box-shadow: 0 11px 22px rgba(21, 94, 239, 0.3); transform: translateY(-1px); }
 .auth-form button span { margin-left: 6px; }

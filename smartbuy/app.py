@@ -7,6 +7,7 @@ import json
 import math
 import os
 import secrets
+import time
 from urllib.parse import urlsplit
 
 from flask import Flask, render_template, request, jsonify, redirect, url_for, session, flash
@@ -17,6 +18,47 @@ import datetime
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+
+
+SECURITY_QUESTIONS = [
+    "What was the name of your first school?",
+    "What was the name of your childhood best friend?",
+    "What was the name of your first pet?",
+    "Which teacher do you remember most?",
+]
+MAX_RESET_ATTEMPTS = 5
+LOCK_SECONDS = 15 * 60
+
+
+def normalize_answer(answer):
+    """Ignore capital letters and extra spaces in security answers."""
+    return " ".join(answer.lower().split())
+
+
+# ---------- Form security (CSRF protection) ----------
+
+def csrf_token():
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_hex(32)
+    return session["csrf_token"]
+
+
+app.jinja_env.globals["csrf_token"] = csrf_token
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
+
+
+@app.before_request
+def check_csrf():
+    if request.method != "POST":
+        return None
+    sent = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token", "")
+    expected = session.get("csrf_token", "")
+    if expected and secrets.compare_digest(sent.encode(), expected.encode()):
+        return None
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Your page expired. Refresh and try again."}), 400
+    flash("Your page expired. Please try again.", "error")
+    return redirect(request.full_path)
 
 
 def login_required(view):
@@ -348,22 +390,29 @@ def signup():
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        question = request.form.get("security_question", "")
+        answer = normalize_answer(request.form.get("security_answer", ""))
 
         if not name or not email or len(password) < 6:
             flash("Enter your name and email, and use a password with at least 6 characters.", "error")
-            return render_template("signup.html")
+            return render_template("signup.html", questions=SECURITY_QUESTIONS)
+
+        if question not in SECURITY_QUESTIONS or len(answer) < 2:
+            flash("Choose a security question and enter an answer.", "error")
+            return render_template("signup.html", questions=SECURITY_QUESTIONS)
 
         conn = get_connection()
         try:
             cursor = conn.execute(
-                "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
-                (name, email, generate_password_hash(password)),
+                """INSERT INTO users (name, email, password_hash, security_question, security_answer_hash)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (name, email, generate_password_hash(password), question, generate_password_hash(answer)),
             )
             conn.commit()
         except Exception:
             conn.close()
             flash("An account with that email already exists.", "error")
-            return render_template("signup.html")
+            return render_template("signup.html", questions=SECURITY_QUESTIONS)
         conn.close()
 
         session.clear()
@@ -371,7 +420,82 @@ def signup():
         session["user_name"] = name
         return redirect(url_for("index"))
 
-    return render_template("signup.html")
+    return render_template("signup.html", questions=SECURITY_QUESTIONS)
+
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip()
+        question = request.form.get("security_question", "")
+        answer = normalize_answer(request.form.get("security_answer", ""))
+        password = request.form.get("password", "")
+
+        if len(password) < 6:
+            flash("Use a new password with at least 6 characters.", "error")
+        elif password != request.form.get("confirm_password", ""):
+            flash("The two passwords do not match.", "error")
+        elif reset_password(email, question, answer, password):
+            session.clear()
+            flash("Password changed. Sign in with your new password.", "success")
+            return redirect(url_for("login"))
+        else:
+            # Same message for every failure, so nobody can find out which emails are registered.
+            flash("Those details don't match, or there were too many attempts. Try again later.", "error")
+
+    return render_template("forgot_password.html", questions=SECURITY_QUESTIONS)
+
+
+def reset_password(email, question, answer, new_password):
+    conn = get_connection()
+    user = conn.execute(
+        """SELECT user_id, security_question, security_answer_hash, reset_failures, reset_locked_until
+           FROM users WHERE email = ?""",
+        (email,),
+    ).fetchone()
+    success = False
+    if user and user["security_answer_hash"] and time.time() >= user["reset_locked_until"]:
+        if question == user["security_question"] and check_password_hash(user["security_answer_hash"], answer):
+            conn.execute(
+                "UPDATE users SET password_hash = ?, reset_failures = 0, reset_locked_until = 0 WHERE user_id = ?",
+                (generate_password_hash(new_password), user["user_id"]),
+            )
+            success = True
+        else:
+            failures = user["reset_failures"] + 1
+            locked_until = 0
+            if failures >= MAX_RESET_ATTEMPTS:
+                failures, locked_until = 0, time.time() + LOCK_SECONDS
+            conn.execute(
+                "UPDATE users SET reset_failures = ?, reset_locked_until = ? WHERE user_id = ?",
+                (failures, locked_until, user["user_id"]),
+            )
+        conn.commit()
+    conn.close()
+    return success
+
+
+@app.route("/security-question", methods=["POST"])
+@login_required
+def set_security_question():
+    """Lets accounts created earlier add a security question."""
+    question = request.form.get("security_question", "")
+    answer = normalize_answer(request.form.get("security_answer", ""))
+    conn = get_connection()
+    user = conn.execute("SELECT password_hash FROM users WHERE user_id = ?", (session["user_id"],)).fetchone()
+    if not user or not check_password_hash(user["password_hash"], request.form.get("password", "")):
+        flash("Your current password is incorrect.", "error")
+    elif question not in SECURITY_QUESTIONS or len(answer) < 2:
+        flash("Choose a security question and enter an answer.", "error")
+    else:
+        conn.execute(
+            "UPDATE users SET security_question = ?, security_answer_hash = ? WHERE user_id = ?",
+            (question, generate_password_hash(answer), session["user_id"]),
+        )
+        conn.commit()
+        flash("Security question saved.", "success")
+    conn.close()
+    return redirect(url_for("dashboard"))
 
 
 @app.route("/logout")
@@ -464,7 +588,7 @@ def dashboard():
         (session["user_id"],),
     ).fetchall()
     conn.close()
-    return render_template("dashboard.html", wishlist=wishlist, alerts=[dict(alert) for alert in alerts])
+    return render_template("dashboard.html", wishlist=wishlist, alerts=[dict(alert) for alert in alerts], questions=SECURITY_QUESTIONS)
 
 
 @app.route("/compare")

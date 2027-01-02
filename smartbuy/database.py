@@ -21,6 +21,15 @@ def get_connection():
             created_on TEXT DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    user_columns = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+    for column, definition in (
+        ("security_question", "TEXT"),
+        ("security_answer_hash", "TEXT"),
+        ("reset_failures", "INTEGER NOT NULL DEFAULT 0"),
+        ("reset_locked_until", "REAL NOT NULL DEFAULT 0"),
+    ):
+        if column not in user_columns:
+            conn.execute(f"ALTER TABLE users ADD COLUMN {column} {definition}")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS wishlist (
             wishlist_id INTEGER PRIMARY KEY AUTOINCREMENT,

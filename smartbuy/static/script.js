@@ -1,4 +1,5 @@
 // ---------- Home page: live search ----------
+const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
 const searchInput = document.getElementById("searchInput");
 const searchBtn = document.getElementById("searchBtn");
 const productGrid = document.getElementById("productGrid");
@@ -27,7 +28,7 @@ async function toggleWishlist(button) {
   const removing = button.classList.contains("saved");
   const response = await fetch("/api/wishlist", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
     body: JSON.stringify({ product_id: productId, action: removing ? "remove" : "add" }),
   });
   if (!response.ok) return;
@@ -170,7 +171,7 @@ if (alertForm) {
       const email = document.getElementById("alertEmail").value;
       const res = await fetch("/api/alert", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
         body: JSON.stringify({ product_id: productId, target_price: targetPrice, email }),
       });
       const data = await res.json();
